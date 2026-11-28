@@ -7,6 +7,7 @@ import { useAuth } from "../../(backend)/context/auth";
 import SiteShell from "../components/site/SiteShell";
 import { ArrowLink, AutoGrid, Notice, Section } from "../components/site/primitives";
 import { Button, Field, Input, Spinner } from "../components/ui";
+import GoogleAuthButton, { OrDivider } from "../components/GoogleAuthButton";
 import { ROUTES } from "../content/site";
 
 /** Only allow same-site relative paths, so `?redirect=` can't send users to another domain. */
@@ -93,6 +94,9 @@ function LoginForm() {
             )}
             {error && <Notice tone="danger">{error}</Notice>}
             {signedIn && <Notice tone="success">Signed in. Redirecting&hellip;</Notice>}
+
+            <GoogleAuthButton redirect={redirectTo ?? undefined} />
+            <OrDivider />
 
             <form onSubmit={handleSubmit} className="ot-stack" style={{ gap: "var(--space-4)" }}>
               <Field label="Email address" htmlFor="login-email" required>

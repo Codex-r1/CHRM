@@ -7,6 +7,7 @@ import { Notice, PageIntro, Section } from "../components/site/primitives";
 import { Button, ButtonLink, Field, Input } from "../components/ui";
 import { ROUTES } from "../content/site";
 import type { MembershipFormData } from "../types/member";
+import GoogleAuthButton, { OrDivider } from "../components/GoogleAuthButton";
 
 
 const EMPTY_FORM: MembershipFormData = {
@@ -97,6 +98,9 @@ export default function RegistrationPage() {
             <h2 className="ot-h3">Your details</h2>
             <span className="ot-dense ot-muted">You can add your class year, course and country on your profile after you join.</span>
           </div>
+
+          <GoogleAuthButton label="Sign up with Google" redirect={ROUTES.memberDashboard} />
+          <OrDivider />
 
           {error && (
             <Notice tone="danger">
