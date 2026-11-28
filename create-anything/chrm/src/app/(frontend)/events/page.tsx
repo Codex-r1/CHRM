@@ -140,10 +140,11 @@ export default function EventsPage() {
                     {event.description}
                   </p>
                 )}
-                <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "var(--space-4)", flexWrap: "wrap" }}>
-                  <span className="ot-title" style={{ color: "var(--brand)" }}>Free</span>
-                  {isUpcoming && <ButtonLink href={`/events/register/${event.id}`}>Register</ButtonLink>}
-                </div>
+                {isUpcoming && (
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <ButtonLink href={`/events/register/${event.id}`}>Register</ButtonLink>
+                  </div>
+                )}
               </Tile>
             ))}
           </AutoGrid>
@@ -156,17 +157,11 @@ export default function EventsPage() {
             {selected.image_url && <ImageFrame aspect="wide" src={selected.image_url} alt={selected.name} />}
             <EventMeta event={selected} />
             {selected.description && <p className="ot-body-relaxed">{selected.description}</p>}
-            <div className="ot-panel">
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-4)" }} className="ot-dense">
-                <span className="ot-muted">Entry</span>
-                <strong>Free · RSVP to reserve a place</strong>
-              </div>
-              {new Date(selected.event_date) >= startOfToday() && (
-                <ButtonLink href={`/events/register/${selected.id}`} size="lg" block style={{ marginTop: "var(--space-3)" }}>
-                  RSVP
-                </ButtonLink>
-              )}
-            </div>
+            {new Date(selected.event_date) >= startOfToday() && (
+              <ButtonLink href={`/events/register/${selected.id}`} size="lg" block>
+                Register
+              </ButtonLink>
+            )}
           </div>
         )}
       </Dialog>

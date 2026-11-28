@@ -10,9 +10,6 @@ export interface SignupInput {
   password: string;
   full_name: string;
   phone: string;
-  graduation_year: number;
-  course: string | null;
-  country: string;
 }
 
 export function formatDate(date: Date): string {
@@ -98,7 +95,7 @@ export async function registerMember(input: SignupInput): Promise<SignupResult> 
     password: input.password,
     options: {
       redirectTo,
-      data: { full_name: input.full_name, phone: input.phone, graduation_year: input.graduation_year, course: input.course, country: input.country },
+      data: { full_name: input.full_name, phone: input.phone },
     },
   });
   if (linkError || !link?.user) {
@@ -122,9 +119,7 @@ export async function registerMember(input: SignupInput): Promise<SignupResult> 
       id: userId,
       email,
       full_name: input.full_name,
-      graduation_year: input.graduation_year,
-      course: input.course,
-      country: input.country,
+      // graduation_year, course and country are filled in later on the member's profile.
       role: 'member',
       status: 'active',
       is_active: true,
@@ -167,7 +162,7 @@ export async function registerMember(input: SignupInput): Promise<SignupResult> 
     console.error('Sign-up failed, rolling back:', err?.message);
     await rollback();
     if (err?.message === 'bad_phone') {
-      return { ok: false, status: 400, code: 'bad_phone', error: 'Please enter a Kenyan phone number such as 0712 345 678.' };
+      return { ok: false, status: 400, code: 'bad_phone', error: 'Please enter a valid phone number, e.g. 0712 345 678 or +44 7700 900123.' };
     }
     if (err?.message === 'duplicate') {
       return { ok: false, status: 409, code: 'phone_taken', error: 'This phone number is already registered to another member.' };

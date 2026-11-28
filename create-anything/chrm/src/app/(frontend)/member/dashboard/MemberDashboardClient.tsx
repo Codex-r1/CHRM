@@ -245,12 +245,22 @@ export default function MemberDashboard() {
 
         {activeTab === "overview" && (
           <div className="ot-stack ot-fade-in" style={{ gap: "var(--space-16)" }}>
+            {memberDetails && (!memberDetails.graduation_year || !memberDetails.country) && (
+              <Notice tone="info">
+                <span>
+                  Help classmates find you: add your class year and country to your profile.{" "}
+                  <Link href={ROUTES.profileEdit} className="ot-underline" style={{ color: "inherit", fontWeight: 600 }}>
+                    Complete your profile
+                  </Link>
+                </span>
+              </Notice>
+            )}
             {!membershipActive && (
               <Notice tone="info">
                 <span>
                   {memberDetails?.status === "pending"
-                    ? "Your membership is awaiting payment confirmation. If you've already paid, it will activate shortly."
-                    : "Your membership isn't active. Contact the alumni office to renew."}{" "}
+                    ? "Your membership is being activated. If this doesn't change within a day, please contact us."
+                    : "Your membership isn't active. Please contact the alumni office."}{" "}
                   <Link href={ROUTES.contact} className="ot-underline" style={{ color: "inherit", fontWeight: 600 }}>
                     Contact us
                   </Link>
@@ -387,7 +397,7 @@ export default function MemberDashboard() {
                           </span>
                         )}
                       </span>
-                      <span className="ot-ledger-amount">Free</span>
+                      <span aria-hidden="true" />
                       <ButtonLink href={`/events/register/${e.id}`} size="sm" variant="outline">
                         RSVP
                       </ButtonLink>

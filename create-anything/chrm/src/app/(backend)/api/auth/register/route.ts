@@ -1,5 +1,5 @@
 // app/api/auth/register/route.ts
-// Free membership sign-up: validates the form and creates the member (see lib/registration).
+// Membership sign-up (name, email, phone, password): validates the form and creates the member (see lib/registration).
 import { NextResponse } from "next/server";
 import { registerMember } from "@/app/(backend)/lib/registration/service";
 
@@ -16,11 +16,9 @@ export async function POST(request: Request) {
     const password = String(body.password ?? "");
     const full_name = text(body.full_name, 120);
     const phone = text(body.phone, 20).replace(/[\s()-]/g, "");
-    const graduation_year = Number(body.graduation_year);
-    const course = text(body.course, 120) || null;
-    const country = text(body.country, 80);
 
-    if (!full_name || !email || !password || !phone || !country || !graduation_year) {
+    // Class year, course and country are added later on the member's profile.
+    if (!full_name || !email || !password || !phone) {
       return NextResponse.json({ error: "Please fill in all required fields." }, { status: 400 });
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -32,11 +30,7 @@ export async function POST(request: Request) {
     if (!/^(\+?\d{9,15}|0\d{9})$/.test(phone)) {
       return NextResponse.json({ error: "Please enter a valid phone number." }, { status: 400 });
     }
-    if (!Number.isInteger(graduation_year) || graduation_year < 1931 || graduation_year > new Date().getFullYear() + 1) {
-      return NextResponse.json({ error: "Please choose a valid graduation year." }, { status: 400 });
-    }
-
-    const result = await registerMember({ email, password, full_name, phone, graduation_year, course, country });
+    const result = await registerMember({ email, password, full_name, phone });
     if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status });
 
     return NextResponse.json({ success: true, membership_number: result.membershipNumber });

@@ -190,10 +190,7 @@ export default function EventRegistrationPage() {
           </div>
 
           <aside className="ot-panel ot-panel--lg ot-sticky">
-            <div className="ot-stack" style={{ gap: "var(--space-2)" }}>
-              <span className="ot-caption">Entry</span>
-              <span className="ot-stat">Free</span>
-            </div>
+            <h2 className="ot-title">Reserve your place</h2>
             {!isPast && !isFull && (
               <Button type="submit" form="event-form" size="lg" block loading={submitting}>
                 {submitting ? "Sending RSVP" : "RSVP"}
