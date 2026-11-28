@@ -216,3 +216,54 @@ export const COUNTRIES = [
   "United States", "Uruguay", "Uzbekistan", "Vanuatu", "Vatican City", "Venezuela", "Vietnam", "Yemen", "Zambia",
   "Zimbabwe",
 ];
+
+/**
+ * Featured gatherings shown on the home page and at the top of the Events page.
+ * RSVPs are handled by the school's events site; each one disappears after `until`.
+ * Flyers live in public/images/events/.
+ */
+export interface FeaturedGathering {
+  id: string;
+  title: string;
+  edition?: string;
+  when: string;
+  /** Last day the gathering is shown (YYYY-MM-DD, Nairobi time). */
+  until: string;
+  where: string;
+  blurb: string;
+  image: string;
+  imageAlt: string;
+  rsvpUrl: string;
+}
+
+export const FEATURED_GATHERINGS: FeaturedGathering[] = [
+  {
+    id: "turi-at-96",
+    title: "Turi @ 96",
+    when: "23–24 January 2027",
+    until: "2027-01-24",
+    where: "St Andrew's School, Turi, Kenya",
+    blurb: "Keep the Turi connections going into the new year. Join us back in Turi in January to celebrate Turi @ 96. We would love to see you!",
+    image: "/images/events/turi-at-96.jpg",
+    imageAlt: "Turi @ 96 invitation: 23–24 January 2027 at St Andrew's School, Turi, Kenya",
+    rsvpUrl: "https://events.standrewsturi.com/?ff_landing=31",
+  },
+  {
+    id: "london-reunion-2027",
+    title: "London Reunion",
+    edition: "Turi @ 96 UK Edition",
+    when: "February 2027",
+    until: "2027-02-28",
+    where: "London, UK",
+    blurb: "Reconnect with fellow Old Turians in London and make time for familiar faces and new connections.",
+    image: "/images/events/london-reunion-2027.jpg",
+    imageAlt: "London Reunion invitation: February 2027, London, UK",
+    rsvpUrl: "https://events.standrewsturi.com/?ff_landing=32",
+  },
+];
+
+/** Gatherings whose last day hasn't passed yet. */
+export function currentGatherings(now: Date = new Date()): FeaturedGathering[] {
+  const today = now.toLocaleDateString("en-CA", { timeZone: SOCIETY.timeZone }); // YYYY-MM-DD
+  return FEATURED_GATHERINGS.filter((g) => g.until >= today);
+}

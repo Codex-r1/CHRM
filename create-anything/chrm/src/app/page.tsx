@@ -1,8 +1,12 @@
 import Image from "next/image";
 import SiteShell from "./(frontend)/components/site/SiteShell";
-import { ArrowLink, AutoGrid, FeatureBand, ImageFrame, Section, Tile } from "./(frontend)/components/site/primitives";
+import { ArrowLink, AutoGrid, FeatureBand, ImageFrame, Section, SectionHeading, Tile } from "./(frontend)/components/site/primitives";
+import FeaturedGatherings from "./(frontend)/components/site/FeaturedGatherings";
 import { ButtonLink } from "./(frontend)/components/ui";
-import { HOME_STATS, PILLARS, ROUTES } from "./(frontend)/content/site";
+import { HOME_STATS, PILLARS, ROUTES, currentGatherings } from "./(frontend)/content/site";
+
+// Re-render hourly so featured gatherings drop off after their date.
+export const revalidate = 3600;
 
 export default function HomePage() {
   return (
@@ -53,6 +57,16 @@ export default function HomePage() {
       </Section>
 
       {/* Pillars */}
+      {currentGatherings().length > 0 && (
+        <Section id="gatherings">
+          <div className="ot-rule-top" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "var(--space-4)", flexWrap: "wrap" }}>
+            <SectionHeading eyebrow="Gatherings" title="Upcoming gatherings" />
+            <ArrowLink href={ROUTES.events}>All events</ArrowLink>
+          </div>
+          <FeaturedGatherings />
+        </Section>
+      )}
+
       <Section>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "var(--space-4)", marginBottom: "var(--space-6)" }}>
           <h2 className="ot-h2">Society pillars</h2>

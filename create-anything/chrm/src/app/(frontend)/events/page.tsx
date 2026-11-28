@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import SiteShell from "../components/site/SiteShell";
-import { AutoGrid, ImageFrame, Notice, PageIntro, Section, Tile } from "../components/site/primitives";
+import { AutoGrid, ImageFrame, Notice, PageIntro, Section, SectionHeading, Tile } from "../components/site/primitives";
+import FeaturedGatherings from "../components/site/FeaturedGatherings";
+import { currentGatherings } from "../content/site";
 import { Button, ButtonLink, Dialog, Empty, ToggleGroup, type ToggleOption } from "../components/ui";
 import { supabase } from "../../(backend)/lib/supabase/client";
 import { ROUTES } from "../content/site";
@@ -97,6 +99,13 @@ export default function EventsPage() {
   return (
     <SiteShell>
       <PageIntro title="Alumni events" lede="Professional networking, workshops, and community initiatives for the Turi alumni community" />
+
+      {currentGatherings().length > 0 && (
+        <Section>
+          <SectionHeading eyebrow="Featured" title="Flagship gatherings" description="RSVP for these through the school's events site." ruled />
+          <FeaturedGatherings />
+        </Section>
+      )}
 
       <Section spacing="last">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-4)", flexWrap: "wrap", marginBottom: "var(--space-8)" }}>
