@@ -88,6 +88,9 @@ function LoginForm() {
                 </span>
               </Notice>
             )}
+            {searchParams?.get("confirmed") === "1" && !error && !signedIn && (
+              <Notice tone="success">Email confirmed. You can now sign in.</Notice>
+            )}
             {error && <Notice tone="danger">{error}</Notice>}
             {signedIn && <Notice tone="success">Signed in. Redirecting&hellip;</Notice>}
 

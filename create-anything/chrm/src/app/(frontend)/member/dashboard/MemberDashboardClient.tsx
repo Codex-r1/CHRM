@@ -34,8 +34,8 @@ type OrderType = {
 };
 
 type EventType = {
-  id: string; name: string; description: string; event_date?: string; price: number;
-  member_discount: number; location?: string; max_attendees?: number;
+  id: string; name: string; description: string; event_date?: string;
+  location?: string; max_attendees?: number;
   current_attendees: number; status: "upcoming" | "ongoing" | "completed" | "cancelled"; is_active: boolean;
 };
 
@@ -373,7 +373,6 @@ export default function MemberDashboard() {
             ) : (
               <ul className="ot-ledger">
                 {upcoming.map((e) => {
-                  const memberPrice = Math.max(0, (e.price || 0) - (e.member_discount || 0));
                   return (
                     <li key={e.id} className="ot-ledger-row">
                       <span className="ot-stack" style={{ gap: 2 }}>
@@ -388,9 +387,9 @@ export default function MemberDashboard() {
                           </span>
                         )}
                       </span>
-                      <span className="ot-ledger-amount">{e.price === 0 ? "Free" : `${kes(memberPrice)}${e.member_discount > 0 ? " (member)" : ""}`}</span>
+                      <span className="ot-ledger-amount">Free</span>
                       <ButtonLink href={`/events/register/${e.id}`} size="sm" variant="outline">
-                        Register
+                        RSVP
                       </ButtonLink>
                     </li>
                   );

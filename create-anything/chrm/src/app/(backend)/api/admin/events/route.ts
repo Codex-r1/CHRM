@@ -60,10 +60,24 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    
+    // Only known event fields are stored (events are free: there is no price).
+    const record = {
+      name: String(body.name ?? "").trim(),
+      description: body.description ?? null,
+      event_date: body.event_date,
+      location: body.location ?? null,
+      max_attendees: body.max_attendees ?? null,
+      image_url: body.image_url ?? null,
+      is_active: body.is_active ?? true,
+      status: body.status ?? "upcoming",
+    };
+    if (!record.name || !record.event_date) {
+      return NextResponse.json({ error: "Name and date are required." }, { status: 400 });
+    }
+
     const { data, error } = await supabaseAdmin()
       .from("events")
-      .insert(body)
+      .insert(record)
       .select()
       .single();
 

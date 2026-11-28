@@ -5,8 +5,6 @@ export interface AlumniEvent {
   description: string;
   event_date: string;
   location: string;
-  price: number;
-  member_discount: number;
   max_attendees: number | null;
   current_attendees: number;
   status: string;

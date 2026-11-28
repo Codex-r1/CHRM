@@ -202,7 +202,7 @@ export function getMerchandiseEmail(name: string, email: string, order: any) {
 export function getEventRegistrationEmail(name: string, email: string, event: any) {
   return {
     to: email,
-    subject: `Event Registration Confirmed: ${event.name} 🎫`,
+    subject: `RSVP confirmed: ${event.name}`,
     html: `
       <!DOCTYPE html>
       <html>
@@ -235,15 +235,14 @@ export function getEventRegistrationEmail(name: string, email: string, event: an
             <p>Your registration for the following event has been confirmed:</p>
             
             <div class="event-details">
-              <h3 style="margin-top: 0;">${event.name}</h3>
+              <h3 style="margin-top: 0;">${escapeHtml(event.name)}</h3>
               <p><strong>Date:</strong> ${new Date(event.event_date).toLocaleDateString('en-US', {
                 weekday: 'long',
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric'
               })}</p>
-              <p><strong>Location:</strong> ${event.location}</p>
-              <p><strong>Price:</strong> KES ${(event.price || 0).toLocaleString()}</p>
+              <p><strong>Location:</strong> ${escapeHtml(event.location || 'To be confirmed')}</p>
             </div>
             
             <p>We look forward to seeing you there!</p>

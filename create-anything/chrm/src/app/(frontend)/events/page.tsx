@@ -16,7 +16,6 @@ const TABS: ToggleOption<EventTab>[] = [
 ];
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" });
-const formatKes = (n: number) => `KES ${n.toLocaleString()}`;
 
 function startOfToday() {
   const d = new Date();
@@ -49,16 +48,6 @@ function EventMeta({ event }: { event: AlumniEvent }) {
   );
 }
 
-function EventPrice({ event }: { event: AlumniEvent }) {
-  return (
-    <div className="ot-stack" style={{ gap: "var(--space-1)" }}>
-      <span className="ot-title" style={{ color: "var(--brand)" }}>
-        {formatKes(event.price)}
-      </span>
-      {event.member_discount > 0 && <span className="ot-caption">Members: {formatKes(event.price - event.member_discount)}</span>}
-    </div>
-  );
-}
 
 export default function EventsPage() {
   const [tab, setTab] = useState<EventTab>("upcoming");
@@ -152,7 +141,7 @@ export default function EventsPage() {
                   </p>
                 )}
                 <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "var(--space-4)", flexWrap: "wrap" }}>
-                  <EventPrice event={event} />
+                  <span className="ot-title" style={{ color: "var(--brand)" }}>Free</span>
                   {isUpcoming && <ButtonLink href={`/events/register/${event.id}`}>Register</ButtonLink>}
                 </div>
               </Tile>
@@ -169,20 +158,12 @@ export default function EventsPage() {
             {selected.description && <p className="ot-body-relaxed">{selected.description}</p>}
             <div className="ot-panel">
               <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-4)" }} className="ot-dense">
-                <span className="ot-muted">General</span>
-                <strong>{formatKes(selected.price)}</strong>
+                <span className="ot-muted">Entry</span>
+                <strong>Free · RSVP to reserve a place</strong>
               </div>
-              {selected.member_discount > 0 && (
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-4)" }} className="ot-dense">
-                  <span className="ot-muted">Alumni members</span>
-                  <strong style={{ color: "var(--brand)" }}>
-                    {formatKes(selected.price - selected.member_discount)} (save {formatKes(selected.member_discount)})
-                  </strong>
-                </div>
-              )}
               {new Date(selected.event_date) >= startOfToday() && (
                 <ButtonLink href={`/events/register/${selected.id}`} size="lg" block style={{ marginTop: "var(--space-3)" }}>
-                  Register now
+                  RSVP
                 </ButtonLink>
               )}
             </div>

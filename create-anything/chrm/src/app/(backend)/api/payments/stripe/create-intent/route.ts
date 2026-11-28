@@ -34,21 +34,7 @@ export async function POST(request: Request) {
     let verifiedAmount = 0;
     // The client's amount is ignored: the charge comes from the event or order record.
 
-    if (metadata.event_id) {
-      const { data: event } = await admin
-        .from("events")
-        .select("price, is_active, max_attendees, current_attendees")
-        .eq("id", metadata.event_id)
-        .maybeSingle();
-
-      if (!event || event.is_active === false) {
-        return NextResponse.json({ error: "This event is not open for registration." }, { status: 404 });
-      }
-      if (event.max_attendees && event.current_attendees >= event.max_attendees) {
-        return NextResponse.json({ error: "This event is fully booked." }, { status: 409 });
-      }
-      verifiedAmount = Math.round(Number(event.price) * 100);
-    } else if (metadata.order_id) {
+    if (metadata.order_id) {
       // Merchandise: charge the order total stored in the database, never the client's figure.
       const { data: order, error: orderError } = await admin
         .from("orders")
@@ -64,7 +50,7 @@ export async function POST(request: Request) {
       }
       verifiedAmount = Math.round(Number(order.total) * 100);
     } else {
-      // Only events and shop orders are charged here (membership uses registration-intent).
+      // Membership and events are free: card payments are for shop orders only.
       return NextResponse.json({ error: "Nothing to charge." }, { status: 400 });
     }
 
@@ -84,17 +70,13 @@ export async function POST(request: Request) {
       metadata: {
         // Identity
         user_id: sessionUserId,
-        payment_type: metadata.event_id ? "event" : "merchandise",
-        // Event
-        event_id: metadata.event_id || "",
-        event_name: metadata.event_name || "",
+        payment_type: "merchandise",
         // Order (merchandise)
         order_id: metadata.order_id || "",
         // Attendee
         attendee_name: metadata.attendee_name || "",
         attendee_email: metadata.attendee_email || "",
         attendee_phone: metadata.attendee_phone || "",
-        registration_type: sessionUserId ? "member" : "guest",
       },
     });
 

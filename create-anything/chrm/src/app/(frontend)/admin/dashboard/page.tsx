@@ -33,7 +33,7 @@ type Order = {
 
 type EventRow = {
   id: string; name: string; description: string; event_date?: string;
-  location?: string; price: number; max_attendees?: number | null;
+  location?: string; max_attendees?: number | null;
   current_attendees: number; is_active: boolean; created_at: string;
   image_url?: string; status: string;
 };
@@ -71,7 +71,7 @@ const ORDER_STATUSES: Order["status"][] = ["pending", "processing", "shipped", "
 const EVENT_STATUSES = ["upcoming", "ongoing", "completed", "cancelled"];
 const CATEGORY_OPTIONS = SHOP_CATEGORIES.filter((c) => c.value !== "all").map((c) => ({ value: c.value, label: c.label }));
 
-const BLANK_EVENT = { name: "", description: "", event_date: "", location: "", price: "", max_attendees: "", image_url: "", is_active: true, status: "upcoming" };
+const BLANK_EVENT = { name: "", description: "", event_date: "", location: "", max_attendees: "", image_url: "", is_active: true, status: "upcoming" };
 const BLANK_PRODUCT = { name: "", description: "", base_price: "", category: "tshirt" as ProductCategory, featured_image_url: "", is_active: true, is_out_of_stock: false, variants: [] as ProductVariant[] };
 const BLANK_VARIANT = { color_name: "", color_hex: "#1e3a8a", size: "", sku: "", stock_quantity: "0" };
 
@@ -348,7 +348,7 @@ export default function AdminDashboard() {
     setEditingEvent(e ?? null);
     setEventForm(
       e
-        ? { name: e.name || "", description: e.description || "", event_date: toLocalInput(e.event_date), location: e.location || "", price: e.price != null ? String(e.price) : "", max_attendees: e.max_attendees != null ? String(e.max_attendees) : "", image_url: e.image_url || "", is_active: e.is_active ?? true, status: e.status || "upcoming" }
+        ? { name: e.name || "", description: e.description || "", event_date: toLocalInput(e.event_date), location: e.location || "", max_attendees: e.max_attendees != null ? String(e.max_attendees) : "", image_url: e.image_url || "", is_active: e.is_active ?? true, status: e.status || "upcoming" }
         : { ...BLANK_EVENT },
     );
     setEventImageFile(null);
@@ -362,7 +362,7 @@ export default function AdminDashboard() {
     try {
       let imageUrl = eventImagePreview ? eventForm.image_url : "";
       if (eventImageFile) imageUrl = await uploadFile(eventImageFile, "events", "events");
-      const body = JSON.stringify({ ...eventForm, image_url: imageUrl || null, price: parseFloat(eventForm.price) || 0, max_attendees: eventForm.max_attendees ? parseInt(eventForm.max_attendees, 10) : null });
+      const body = JSON.stringify({ ...eventForm, image_url: imageUrl || null, max_attendees: eventForm.max_attendees ? parseInt(eventForm.max_attendees, 10) : null });
       const res = editingEvent ? await authed(`/api/admin/events/${editingEvent.id}`, { method: "PATCH", body }) : await authed("/api/admin/events", { method: "POST", body });
       if (!res.ok) throw new Error(editingEvent ? "The event couldn't be updated." : "The event couldn't be created.");
       setEventFormOpen(false);
@@ -852,7 +852,6 @@ export default function AdminDashboard() {
                     <th>Date</th>
                     <th>Event</th>
                     <th>Places</th>
-                    <th className="num">Price</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -869,7 +868,6 @@ export default function AdminDashboard() {
                         {e.current_attendees || 0}
                         {e.max_attendees ? ` / ${e.max_attendees}` : ""}
                       </td>
-                      <td className="num">{e.price ? kes(e.price) : "Free"}</td>
                       <td>
                         <StatusBadge status={e.status} />
                       </td>
@@ -1027,9 +1025,6 @@ export default function AdminDashboard() {
             </Field>
             <Field label="Location" htmlFor="ev-loc">
               <Input id="ev-loc" value={eventForm.location} onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })} />
-            </Field>
-            <Field label="Price (KES)" htmlFor="ev-price" required description="Use 0 for a free event.">
-              <Input id="ev-price" type="number" min={0} step="1" required value={eventForm.price} onChange={(e) => setEventForm({ ...eventForm, price: e.target.value })} />
             </Field>
             <Field label="Capacity" htmlFor="ev-max" description="Leave empty for no limit.">
               <Input id="ev-max" type="number" min={1} step="1" value={eventForm.max_attendees} onChange={(e) => setEventForm({ ...eventForm, max_attendees: e.target.value })} />

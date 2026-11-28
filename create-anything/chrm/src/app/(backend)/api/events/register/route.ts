@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 import { createClient } from '@supabase/supabase-js';
 import { getSessionUser } from '@/app/(backend)/lib/auth/session';
+import { sendEmail, getEventRegistrationEmail } from '@/app/(backend)/lib/email/service';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -73,12 +74,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (Number(event.price) > 0) {
-      return NextResponse.json(
-        { error: 'This event requires payment. Please pay with M-PESA or card.' },
-        { status: 402 }
-      );
-    }
 
     // Check capacity
     if (event.max_attendees && event.current_attendees >= event.max_attendees) {
@@ -141,6 +136,13 @@ export async function POST(request: NextRequest) {
         current_attendees: event.current_attendees + 1
       })
       .eq('id', event_id);
+
+    // Confirmation email; the RSVP stands even if the email can't be sent.
+    try {
+      await sendEmail(getEventRegistrationEmail(registrationData.attendee_name, registrationData.attendee_email, event));
+    } catch (emailError: any) {
+      console.error('RSVP email failed:', emailError?.message);
+    }
 
     return NextResponse.json({
       success: true,

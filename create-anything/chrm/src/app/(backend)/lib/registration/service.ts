@@ -1,39 +1,18 @@
 // lib/registration/service.ts
-// Creates the member account after a registration payment is confirmed.
-// Shared by the M-PESA callback and the Stripe webhook. Moved verbatim from
-// api/mpesa/callback/route.ts (behaviour unchanged).
+// Free member sign-up. Membership costs nothing: the account, profile and membership are
+// created straight away, and the member logs in once they have confirmed their email.
 import { escapeHtml } from '@/app/(backend)/lib/security/html';
 import { supabaseAdmin } from '@/app/(backend)/lib/supabase/admin';
 import { sendEmail } from '@/app/(backend)/lib/email/service';
 
-// Inline membership calculation function
-export function calculateMembershipDates(registrationDate: string | Date) {
-  const regDate = new Date(registrationDate);
-  const regMonth = regDate.getMonth();
-  const regYear = regDate.getFullYear();
-  
-  const startDate = new Date(regDate);
-  startDate.setHours(0, 0, 0, 0);
-  
-  const hasWaiver = regMonth >= 9;
-  
-  let expiryDate: Date;
-  if (hasWaiver) {
-    expiryDate = new Date(regYear + 1, 11, 31);
-  } else {
-    expiryDate = new Date(regYear, 11, 31);
-  }
-  expiryDate.setHours(23, 59, 59, 999);
-  
-  const today = new Date();
-  const isActive = expiryDate >= today;
-  
-  return {
-    start_date: formatDate(startDate),
-    expiry_date: formatDate(expiryDate),
-    is_active: isActive,
-    has_waiver: hasWaiver
-  };
+export interface SignupInput {
+  email: string;
+  password: string;
+  full_name: string;
+  phone: string;
+  graduation_year: number;
+  course: string | null;
+  country: string;
 }
 
 export function formatDate(date: Date): string {
@@ -43,260 +22,156 @@ export function formatDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Next membership number: one more than the highest numeric one so far (first is 100001). */
+async function nextMembershipNumber(): Promise<string> {
+  const { data } = await supabaseAdmin()
+    .from('profiles')
+    .select('membership_number')
+    .not('membership_number', 'is', null)
+    .order('membership_number', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const last = parseInt(data?.membership_number ?? '', 10);
+  return Number.isFinite(last) ? String(last + 1) : '100001';
+}
 
-export function getWelcomeEmail(name: string, membershipNumber: string, email: string) {
+function appUrl(): string {
+  return (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '');
+}
+
+export function getConfirmEmail(name: string, membershipNumber: string, email: string, confirmUrl: string) {
   return {
     to: email,
-    subject: 'Welcome to the Old Turians Society! 🎓',
+    subject: 'Confirm your email to join the Old Turians Society',
     html: `
       <!DOCTYPE html>
       <html>
-      <head>
-        <style>
-          body { font-family: 'Georgia', serif; color: #1B3A6B; }
-          .container { max-width: 600px; margin: 0 auto; padding: 40px; }
-          .header { border-bottom: 4px solid #C9A84C; padding-bottom: 20px; }
-          .content { padding: 30px 0; }
-          .button { 
-            display: inline-block; 
-            padding: 12px 30px; 
-            background: #1B3A6B; 
-            color: white !important; 
-            text-decoration: none; 
-            border-radius: 6px; 
-            font-weight: bold;
-          }
-          .footer { border-top: 2px solid #1B3A6B/10; padding-top: 20px; font-size: 12px; color: #1B3A6B/60; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <h1 style="font-family: 'Georgia', serif; color: #1B3A6B;">Welcome to the Old Turians Society</h1>
+      <body style="font-family: Georgia, serif; color: #1B3A6B; margin: 0;">
+        <div style="max-width: 600px; margin: 0 auto; padding: 40px;">
+          <div style="border-bottom: 4px solid #C9A84C; padding-bottom: 20px;">
+            <h1 style="font-family: Georgia, serif; color: #1B3A6B;">Welcome to the Old Turians Society</h1>
           </div>
-          <div class="content">
+          <div style="padding: 30px 0;">
             <h2>Dear ${escapeHtml(name)},</h2>
-            <p>Welcome to the Old Turians Society! Your membership has been successfully activated.</p>
-            <p><strong>Membership Number:</strong> ${escapeHtml(membershipNumber)}</p>
-            <p>You can now log in to your account and access all member benefits.</p>
+            <p>Thank you for joining. Your membership number is <strong>${escapeHtml(membershipNumber)}</strong>.</p>
+            <p>Please confirm your email address to activate your account:</p>
             <p>
-              <a href="${process.env.NEXT_PUBLIC_APP_URL}/login" class="button">
-                Login to Your Account
+              <a href="${escapeHtml(confirmUrl)}" style="display: inline-block; padding: 12px 30px; background: #1B3A6B; color: #ffffff; text-decoration: none; font-weight: bold;">
+                Confirm my email
               </a>
             </p>
-            <p>If you have any questions, please contact us at alumni@turi.ac.ke</p>
+            <p style="font-size: 13px; color: #555;">If you didn't sign up, you can ignore this email.</p>
             <p>Warm regards,<br><strong>The Old Turians Society</strong></p>
           </div>
-          <div class="footer">
-            <p>St Andrew's Turi · Est. 1931 · Seeking the Highest</p>
-            <p>© ${new Date().getFullYear()} Old Turians Society. All rights reserved.</p>
+          <div style="border-top: 1px solid #ddd; padding-top: 20px; font-size: 12px; color: #666;">
+            <p>St Andrew's School, Turi · Seeking the Highest since 1931</p>
           </div>
         </div>
       </body>
       </html>
-    `
+    `,
   };
 }
 
-// ─── REGISTRATION HANDLER ────────────────────────────────────────────────────
-export async function completeRegistration(payment: any) {
+export type SignupResult =
+  | { ok: true; membershipNumber: string }
+  | { ok: false; status: number; code: string; error: string };
+
+/**
+ * Creates an unconfirmed account (Supabase sign-up link), the member's profile and
+ * membership, then emails the confirmation link. Anything that fails is rolled back so
+ * the person can simply try again.
+ */
+export async function registerMember(input: SignupInput): Promise<SignupResult> {
+  const admin = supabaseAdmin();
+  const email = input.email.toLowerCase().trim();
+
+  const { data: existing } = await admin.from('profiles').select('id').eq('email', email).maybeSingle();
+  if (existing) {
+    return { ok: false, status: 409, code: 'account_exists', error: 'This email is already registered. Please log in instead.' };
+  }
+
+  const redirectTo = appUrl() ? `${appUrl()}/login?confirmed=1` : undefined;
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+    type: 'signup',
+    email,
+    password: input.password,
+    options: {
+      redirectTo,
+      data: { full_name: input.full_name, phone: input.phone, graduation_year: input.graduation_year, course: input.course, country: input.country },
+    },
+  });
+  if (linkError || !link?.user) {
+    const taken = /already|registered|exists/i.test(linkError?.message || '');
+    if (!taken) console.error('Sign-up link failed:', linkError?.message);
+    return taken
+      ? { ok: false, status: 409, code: 'account_exists', error: 'This email is already registered. Please log in instead.' }
+      : { ok: false, status: 500, code: 'signup_failed', error: "We couldn't create your account. Please try again." };
+  }
+
+  const userId = link.user.id;
+  const rollback = async () => {
+    await admin.from('memberships').delete().eq('user_id', userId);
+    await admin.from('profiles').delete().eq('id', userId);
+    await admin.auth.admin.deleteUser(userId).catch(() => undefined);
+  };
+
   try {
-    console.log('========================================');
-    console.log('🎓 PROCESSING REGISTRATION PAYMENT');
-    console.log('========================================');
-    console.log('Payment ID:', payment.id);
-
-    // Get registration data from metadata
-    const registrationData = payment.metadata?.registration_data;
-    
-    if (!registrationData) {
-      console.error('❌ No registration data found in metadata');
-      console.log('Available metadata keys:', Object.keys(payment.metadata || {}));
-      throw new Error('No registration data found in payment metadata');
-    }
-
-    console.log('📧 Email:', registrationData.email);
-    console.log('👤 Name:', registrationData.full_name);
-    console.log('📱 Phone:', registrationData.phone);
-    console.log('🎓 Graduation Year:', registrationData.graduation_year);
-    console.log('📚 Course:', registrationData.course);
-    console.log('🌍 Country:', registrationData.country);
-    
-    // Check if profile already exists
-    const { data: existingProfile } = await supabaseAdmin()
-      .from('profiles')
-      .select('id, membership_number, status, is_active')
-      .eq('email', registrationData.email.toLowerCase())
-      .maybeSingle();
-
-    let userId;
-    let membershipNumber = '';
-
-    if (existingProfile) {
-      console.log('👤 Profile already exists:', existingProfile.id);
-      userId = existingProfile.id;
-      membershipNumber = existingProfile.membership_number || '';
-      
-      // Activate the profile
-      await supabaseAdmin()
-        .from('profiles')
-        .update({ 
-          status: 'active', 
-          is_active: true,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', userId);
-      
-      console.log('✅ Profile activated');
-      
-    } else {
-      console.log('🆕 Creating new user account after payment confirmation...');
-      
-      // Create auth user. Prefer the bcrypt hash captured at sign-up; fall back to a
-      // legacy plaintext password only for rows created before hashing was added.
-      // With neither, the account is created without a password (member uses reset).
-      const credentials = registrationData.password_hash
-        ? { password_hash: registrationData.password_hash as string }
-        : registrationData.password
-          ? { password: registrationData.password as string }
-          : {};
-      const { data: authData, error: authError } = await supabaseAdmin().auth.admin.createUser({
-        email: registrationData.email.toLowerCase(),
-        ...credentials,
-        email_confirm: true,
-        user_metadata: {
-          full_name: registrationData.full_name,
-          phone: registrationData.phone,
-          graduation_year: registrationData.graduation_year,
-          course: registrationData.course,
-          country: registrationData.country,
-        }
-      });
-
-      if (authError || !authData?.user) {
-        console.error('❌ Auth user creation failed:', authError);
-        throw new Error('Failed to create auth user: ' + (authError?.message || 'Unknown error'));
-      }
-        
-      userId = authData.user.id;
-      console.log('✅ Auth user created:', userId);
-
-      // Generate membership number
-      console.log('🔢 Generating membership number...');
-      const { data: maxMembershipData } = await supabaseAdmin()
-        .from('profiles')
-        .select('membership_number')
-        .not('membership_number', 'is', null)
-        .order('membership_number', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (maxMembershipData?.membership_number) {
-        const lastNumber = parseInt(maxMembershipData.membership_number);
-        if (!isNaN(lastNumber)) {
-          membershipNumber = (lastNumber + 1).toString();
-        }
-      } else {
-        membershipNumber = '100001';
-      }
-
-      console.log(' Membership number:', membershipNumber);
-
-      // Create profile
-      console.log(' Creating profile...');
-      const { error: profileError } = await supabaseAdmin()
-        .from('profiles')
-        .insert({
-          id: userId,
-          email: registrationData.email.toLowerCase(),
-          full_name: registrationData.full_name,
-          phone: registrationData.phone,
-          graduation_year: registrationData.graduation_year ? parseInt(registrationData.graduation_year) : null,
-          course: registrationData.course || null,
-          country: registrationData.country || null,
-          role: 'member',
-          status: 'active',
-          is_active: true,
-          membership_number: membershipNumber
-        });
-
-      if (profileError) {
-        console.error(' Profile creation failed:', profileError);
-        throw new Error('Profile creation failed: ' + profileError.message);
-      }
-
-      console.log(' Profile created');
-    }
-
-    // Create membership
-    console.log(' Creating membership...');
-    const { data: existingMembership } = await supabaseAdmin()
-      .from('memberships')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('is_active', true)
-      .maybeSingle();
-    
-    if (!existingMembership) {
-      const membershipDates = calculateMembershipDates(new Date());
-      
-      console.log('  📅 Start:', membershipDates.start_date);
-      console.log('  📅 Expiry:', membershipDates.expiry_date);
-      console.log('  🎯 Waiver:', membershipDates.has_waiver);
-      
-      const { error: membershipError } = await supabaseAdmin()
-        .from('memberships')
-        .insert({
-          user_id: userId,
-          start_date: membershipDates.start_date,
-          expiry_date: membershipDates.expiry_date,
-          is_active: true,
-          payment_id: payment.id
-        });
-      
-      if (membershipError) {
-        console.error('❌ Membership creation failed:', membershipError);
-        throw new Error('Membership creation failed: ' + membershipError.message);
-      }
-      
-      console.log('✅ Membership created');
-    } else {
-      console.log('ℹ️ Membership already exists');
-    }
-
-    // Send welcome email
-    console.log('📧 Sending welcome email...');
-    if (registrationData.email) {
-      try {
-        const emailData = getWelcomeEmail(
-          registrationData.full_name || 'Member',
-          membershipNumber,
-          registrationData.email.toLowerCase()
-        );
-        await sendEmail(emailData);
-        console.log('✅ Welcome email sent');
-      } catch (emailError: any) {
-        console.error('⚠️ Email send failed (non-critical):', emailError.message);
-      }
-    }
-
-    console.log('========================================');
-    console.log('✅ REGISTRATION COMPLETED SUCCESSFULLY');
-    console.log('========================================');
-    
-    return { 
-      success: true, 
-      userId: userId, 
-      membershipNumber 
+    const membershipNumber = await nextMembershipNumber();
+    const profile = {
+      id: userId,
+      email,
+      full_name: input.full_name,
+      graduation_year: input.graduation_year,
+      course: input.course,
+      country: input.country,
+      role: 'member',
+      status: 'active',
+      is_active: true,
+      membership_number: membershipNumber,
     };
+    // The schema names the column phone_number; older databases used phone.
+    let { error: profileError } = await admin.from('profiles').insert({ ...profile, phone_number: input.phone });
+    if (profileError?.code === '42703') ({ error: profileError } = await admin.from('profiles').insert({ ...profile, phone: input.phone }));
+    if (profileError) {
+      throw new Error(profileError.code === '23505' ? 'duplicate' : profileError.code === '23514' ? 'bad_phone' : profileError.message);
+    }
 
-  } catch (error: any) {
-    console.error('========================================');
-    console.error('❌ REGISTRATION HANDLER ERROR');
-    console.error('========================================');
-    console.error('Error:', error.message);
-    console.error('Stack:', error.stack);
-    throw error;
+    // Membership is free and does not expire.
+    const { error: membershipError } = await admin.from('memberships').insert({
+      user_id: userId,
+      start_date: formatDate(new Date()),
+      expiry_date: '9999-12-31',
+      is_active: true,
+    });
+    if (membershipError) throw new Error(membershipError.message);
+
+    // Send our own branded confirmation email; fall back to Supabase's email if that fails.
+    const confirmUrl = link.properties?.action_link;
+    let sent = false;
+    if (confirmUrl) {
+      try {
+        await sendEmail(getConfirmEmail(input.full_name, membershipNumber, email, confirmUrl));
+        sent = true;
+      } catch (emailError: any) {
+        console.error('Branded confirmation email failed, falling back to Supabase:', emailError?.message);
+      }
+    }
+    if (!sent) {
+      const { error: resendError } = await admin.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectTo } });
+      if (resendError) throw new Error('confirmation email failed: ' + resendError.message);
+    }
+
+    return { ok: true, membershipNumber };
+  } catch (err: any) {
+    console.error('Sign-up failed, rolling back:', err?.message);
+    await rollback();
+    if (err?.message === 'bad_phone') {
+      return { ok: false, status: 400, code: 'bad_phone', error: 'Please enter a Kenyan phone number such as 0712 345 678.' };
+    }
+    if (err?.message === 'duplicate') {
+      return { ok: false, status: 409, code: 'phone_taken', error: 'This phone number is already registered to another member.' };
+    }
+    return { ok: false, status: 500, code: 'signup_failed', error: "We couldn't create your account. Please try again." };
   }
 }
-

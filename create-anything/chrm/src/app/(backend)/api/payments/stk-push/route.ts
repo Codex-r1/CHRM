@@ -3,10 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 import { mpesaService } from '../../../lib/mpesa/service';
 import { supabaseAdmin } from '../../../lib/supabase/admin';
-import { hashRegistrationPassword } from '../../../lib/registration/password';
 import { randomBytes } from 'crypto';
-import { REGISTRATION_FEE_KES } from '../../../lib/registration/fees';
-import { getSessionUser } from '../../../lib/auth/session';
 
 /**
  * Works out what to charge from the database, never from the request body.
@@ -19,22 +16,6 @@ async function resolveCharge(
 ): Promise<{ amount: number; userId: string | null } | { error: string; status: number }> {
   const admin = supabaseAdmin();
   switch (paymentType) {
-    case 'registration':
-      return { amount: REGISTRATION_FEE_KES, userId: null };
-    case 'event': {
-      const eventId = metadata.event_id || metadata.eventId;
-      if (!eventId) return { error: 'Missing event.', status: 400 };
-      const { data: event } = await admin
-        .from('events')
-        .select('id, price, is_active, max_attendees, current_attendees')
-        .eq('id', eventId)
-        .maybeSingle();
-      if (!event || event.is_active === false) return { error: 'This event is not open for registration.', status: 404 };
-      if (!(Number(event.price) > 0)) return { error: 'This event is free; no payment is needed.', status: 400 };
-      if (event.max_attendees && event.current_attendees >= event.max_attendees) return { error: 'This event is fully booked.', status: 409 };
-      const session = await getSessionUser(request);
-      return { amount: Number(event.price), userId: session?.user.id ?? null };
-    }
     case 'merchandise': {
       if (!metadata.order_id) return { error: 'Missing order.', status: 400 };
       const { data: order } = await admin
@@ -53,7 +34,7 @@ async function resolveCharge(
 
 const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I to avoid misreading
 
-/** 12-character M-PESA account reference, unique per payment: e.g. "REG-7K2M9QXA". */
+/** 12-character M-PESA account reference, unique per payment: e.g. "MER-7K2M9QXA". */
 function uniqueAccountReference(prefix: string): string {
   const bytes = randomBytes(8);
   let suffix = '';
@@ -64,62 +45,18 @@ function uniqueAccountReference(prefix: string): string {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    // Never log the raw body: registration requests contain the member's password.
-    console.log('STK Push request:', { paymentType: body?.paymentType });
-    
-    const {
-      phoneNumber,
-      paymentType,
-      userEmail,
-      userName,
-      metadata = {},
-      payment_id,
-      registrationData, 
-    } = body;
+    const { phoneNumber, paymentType, metadata = {} } = body;
 
     // 1. Validate required input parameters
     if (!phoneNumber || !paymentType) {
       return NextResponse.json(
-        {
-          success: false,
-          error: 'Missing required fields',
-          message: 'Phone number and payment type are required.',
-        },
+        { success: false, error: 'Missing required fields', message: 'Phone number and payment type are required.' },
         { status: 400 }
       );
     }
 
-    // For registration, we MUST have registrationData
-    if (paymentType === 'registration' && !registrationData) {
-      console.error(' Registration payment requires registrationData');
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Missing registration data',
-          message: 'Registration data is required for registration payments.',
-        },
-        { status: 400 }
-      );
-    }
-
-    if (paymentType === 'registration') {
-      const email = String(registrationData?.email || '').toLowerCase().trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || String(registrationData?.password || '').length < 8) {
-        return NextResponse.json(
-          { success: false, error: 'Invalid registration details', message: 'Please check your email address and use a password of at least 8 characters.' },
-          { status: 400 }
-        );
-      }
-      const { data: existing } = await supabaseAdmin().from('profiles').select('id').eq('email', email).maybeSingle();
-      if (existing) {
-        return NextResponse.json(
-          { success: false, error: 'account_exists', message: 'This email is already registered. Please log in instead.' },
-          { status: 409 }
-        );
-      }
-    }
-
-    // The amount and owner come from the database; the request's `amount`/`userId` are ignored.
+    // Membership and events are free: M-PESA is only used for shop orders.
+    // The amount and owner come from the order in the database, never from the request.
     const charge = await resolveCharge(String(paymentType), metadata || {}, request);
     if ('error' in charge) {
       return NextResponse.json({ success: false, error: charge.error, message: charge.error }, { status: charge.status });
@@ -130,7 +67,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Format phone number
-    const cleanPhone = phoneNumber.replace(/\s+/g, '');
+    const cleanPhone = String(phoneNumber).replace(/\s+/g, '');
     const formattedPhone: string = cleanPhone.startsWith('0')
       ? `254${cleanPhone.substring(1)}`
       : cleanPhone.startsWith('7') || cleanPhone.startsWith('1')
@@ -146,61 +83,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Generate a unique account reference and transaction description.
-    // `payments.account_reference` is UNIQUE in the database, and M-PESA allows at
-    // most 12 characters, so each payment gets "<PFX>-<8 random chars>"
-    // (e.g. REG-7K2M9QXA). This is also the reference the member sees on their phone.
-    let referencePrefix = 'PAY';
-    let description = 'Payment';
-
-    switch (paymentType) {
-      case 'registration':
-        referencePrefix = 'REG';
-        description = 'Member Reg';
-        break;
-      case 'renewal':
-        referencePrefix = 'REN';
-        description = 'Mem Renewal';
-        break;
-      case 'event':
-        referencePrefix = 'EVT';
-        // Handle both snake_case and camelCase event IDs, standardised for the callback
-        metadata.event_id = metadata.event_id || metadata.eventId || 'REG';
-        description = 'Event Reg';
-        break;
-      case 'merchandise':
-        referencePrefix = 'MER';
-        description = 'Merch Order';
-        break;
-    }
+    // 3. Unique account reference: `payments.account_reference` is UNIQUE and M-PESA allows
+    // at most 12 characters, so each payment gets "MER-<8 random chars>".
+    const referencePrefix = 'MER';
+    const description = 'Merch Order';
     let accountReference = uniqueAccountReference(referencePrefix);
-
     let paymentRecord: any = null;
 
-    // 4. Create payment record with registration data in metadata
-    const metadataWithRegistration = {
-      ...metadata,
-      userEmail,
-      userName,
-      paymentType,
-    };
-
-    // If registration, store the registration data
-    if (paymentType === 'registration' && registrationData) {
-      metadataWithRegistration.registration_data = {
-        email: registrationData.email?.toLowerCase().trim(),
-        full_name: registrationData.full_name,
-        phone: registrationData.phone,
-        password_hash: registrationData.password ? await hashRegistrationPassword(registrationData.password) : undefined,
-        graduation_year: registrationData.graduation_year,
-        course: registrationData.course,
-        country: registrationData.country,
-      };
-      console.log('Stored registration data in metadata:', {
-        email: registrationData.email,
-        full_name: registrationData.full_name,
-      });
-    }
+    const paymentMetadata = { order_id: metadata.order_id, paymentType: 'merchandise' };
 
     // Create payment record (retry once with a fresh reference on the unlikely collision)
     const insertPayment = () =>
@@ -209,12 +99,12 @@ export async function POST(request: NextRequest) {
         .insert({
           user_id: charge.userId,
           amount: chargeAmount,
-          payment_type: paymentType,
+          payment_type: 'merchandise',
           phone: formattedPhone,
           account_reference: accountReference,
           description: description,
           status: 'pending',
-          metadata: metadataWithRegistration,
+          metadata: paymentMetadata,
         })
         .select()
         .single();
