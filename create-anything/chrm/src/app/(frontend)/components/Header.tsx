@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "../../(backend)/context/auth";
@@ -11,6 +11,11 @@ import { Dialog, Spinner } from "./ui";
 import { useCart } from "../lib/cart";
 
 type LogoutStep = "idle" | "logging" | "success";
+
+/** Home-page sections the navbar links to ("/#about" → "about"), in page order. */
+const HOME_SECTION_IDS = PUBLIC_NAV.filter((n) => n.href.startsWith("/#")).map((n) => n.href.slice(2));
+
+const prefersReducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function isActive(pathname: string | null, href: string) {
   if (!pathname) return false;
@@ -27,6 +32,70 @@ export default function Header() {
 
   // Close the menu on navigation, on Escape and on outside click.
   useEffect(() => setMenuOpen(false), [pathname]);
+
+  // Scroll-spy on the home page: the section whose top has passed under the header is "current".
+  const [activeSection, setActiveSection] = useState<string | null>(null);
+  useEffect(() => {
+    if (pathname !== "/") {
+      setActiveSection(null);
+      return;
+    }
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const offset = (headerRef.current?.offsetHeight ?? 80) + 24;
+      let current: string | null = null;
+      for (const id of HOME_SECTION_IDS) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top - offset <= 0) current = id;
+      }
+      // At the very bottom the last section is current, even if its top never reaches the header.
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      if (atBottom && HOME_SECTION_IDS.length && document.getElementById(HOME_SECTION_IDS[HOME_SECTION_IDS.length - 1])) {
+        current = HOME_SECTION_IDS[HOME_SECTION_IDS.length - 1];
+      }
+      setActiveSection(current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [pathname]);
+
+  const currentFor = (href: string): "page" | "location" | undefined => {
+    if (pathname === "/") {
+      if (href.startsWith("/#")) return activeSection === href.slice(2) ? "location" : undefined;
+      if (href === "/") return activeSection === null ? "page" : undefined;
+    }
+    return isActive(pathname, href) ? "page" : undefined;
+  };
+
+  // On the home page, section links scroll smoothly instead of jumping; elsewhere they navigate to /#section.
+  const handleNavClick = (e: ReactMouseEvent<HTMLAnchorElement>, href: string) => {
+    setMenuOpen(false);
+    if (pathname !== "/") return;
+    const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
+    if (href === "/") {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior });
+      window.history.replaceState(null, "", "/");
+      return;
+    }
+    if (href.startsWith("/#")) {
+      const el = document.getElementById(href.slice(2));
+      if (!el) return;
+      e.preventDefault();
+      el.scrollIntoView({ behavior, block: "start" });
+      window.history.replaceState(null, "", href);
+    }
+  };
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
@@ -78,7 +147,7 @@ export default function Header() {
       );
     }
     return (
-      <Link key={item.label} href={item.href} className={className} aria-current={isActive(pathname, item.href) ? "page" : undefined}>
+      <Link key={item.label} href={item.href} className={className} aria-current={currentFor(item.href)} onClick={(e) => handleNavClick(e, item.href)}>
         {item.label}
       </Link>
     );

@@ -2,6 +2,8 @@ import Image from "next/image";
 import SiteShell from "./(frontend)/components/site/SiteShell";
 import { ArrowLink, AutoGrid, FeatureBand, ImageFrame, Section, SectionHeading, Tile } from "./(frontend)/components/site/primitives";
 import FeaturedGatherings from "./(frontend)/components/site/FeaturedGatherings";
+import AboutSections from "./(frontend)/components/home/AboutSections";
+import ContactSections from "./(frontend)/components/home/ContactSections";
 import { ButtonLink } from "./(frontend)/components/ui";
 import { HOME_STATS, PILLARS, ROUTES, currentGatherings } from "./(frontend)/content/site";
 
@@ -10,7 +12,7 @@ export const revalidate = 3600;
 
 export default function HomePage() {
   return (
-    <SiteShell>
+    <SiteShell showContactStrip={false}>
       {/* Intro */}
       <Section spacing="intro">
         <AutoGrid min={280} gap="var(--space-12)" style={{ alignItems: "end" }}>
@@ -56,7 +58,6 @@ export default function HomePage() {
         </AutoGrid>
       </Section>
 
-      {/* Pillars */}
       {currentGatherings().length > 0 && (
         <Section id="gatherings">
           <div className="ot-rule-top" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "var(--space-4)", flexWrap: "wrap" }}>
@@ -66,6 +67,11 @@ export default function HomePage() {
           <FeaturedGatherings />
         </Section>
       )}
+
+      {/* About us: the navbar's "About us" scrolls here */}
+      <div id="about" className="ot-anchor">
+        <AboutSections showEyebrow />
+      </div>
 
       <Section>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "var(--space-4)", marginBottom: "var(--space-6)" }}>
@@ -82,7 +88,7 @@ export default function HomePage() {
       </Section>
 
       {/* Membership band */}
-      <FeatureBand title="Are you an Old Turian?" spacing="last">
+      <FeatureBand title="Are you an Old Turian?">
         <p className="ot-body-relaxed">
           Join thousands of alumni across the globe. Keep your contact details updated to receive society updates, reunion
           invites, and regional event access.
@@ -91,6 +97,11 @@ export default function HomePage() {
           Join the society today
         </ButtonLink>
       </FeatureBand>
+
+      {/* Get in touch: the navbar's "Get in touch" scrolls here */}
+      <div id="contact" className="ot-anchor">
+        <ContactSections showHeading last />
+      </div>
     </SiteShell>
   );
 }

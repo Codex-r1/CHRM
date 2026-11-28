@@ -20,8 +20,8 @@ export const PUBLIC_NAV: NavItem[] = [
   { label: "Membership", href: "/payments" },
   { label: "Events", href: "/events" },
   { label: "Shop", href: "/merchandise" },
-  { label: "About us", href: "/about" },
-  { label: "Get in touch", href: "/contact" },
+  { label: "About us", href: "/#about" },
+  { label: "Get in touch", href: "/#contact" },
 ];
 
 /** Inserted after "Membership" for signed-in members. */

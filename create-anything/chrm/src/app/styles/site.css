@@ -115,7 +115,8 @@
 .ot-nav { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: clamp(16px, 2.2vw, 40px); }
 .ot-scope .ot-nav-link { font-weight: 500; font-size: var(--fs-dense); line-height: var(--lh-20); padding: 28px 0 26px; border-bottom: 2px solid transparent; color: var(--ink-3); white-space: nowrap; transition: color 0.15s ease, border-color 0.15s ease; }
 .ot-scope .ot-nav-link:hover { color: var(--ink); text-decoration: none; }
-.ot-scope .ot-nav-link[aria-current="page"] { font-weight: 600; color: var(--brand); border-bottom-color: var(--brand); }
+.ot-scope .ot-nav-link[aria-current="page"],
+.ot-scope .ot-nav-link[aria-current="location"] { font-weight: 600; color: var(--brand); border-bottom-color: var(--brand); }
 .ot-nav-link[aria-disabled="true"] { cursor: default; opacity: 0.6; }
 
 /* Right-hand actions */
@@ -131,7 +132,8 @@
 /* Collapsed menu panel (tablet / phone) */
 .ot-menu-panel { position: absolute; left: 0; right: 0; top: 100%; z-index: 50; background: #fff; padding: var(--space-2) var(--space-6) var(--space-6); display: flex; flex-direction: column; border-top: 1px solid var(--divider-strong); border-bottom: 1px solid var(--divider-strong); box-shadow: 0 16px 24px rgba(13, 13, 26, 0.06); max-height: calc(100vh - var(--header-h)); overflow-y: auto; }
 .ot-scope .ot-menu-link { font-weight: 500; font-size: var(--fs-body); line-height: var(--lh-24); padding: var(--space-3) 0; color: var(--ink-3); background: none; border: 0; text-align: left; font-family: inherit; cursor: pointer; border-bottom: 1px solid var(--divider); }
-.ot-scope .ot-menu-link[aria-current="page"] { font-weight: 600; color: var(--brand); }
+.ot-scope .ot-menu-link[aria-current="page"],
+.ot-scope .ot-menu-link[aria-current="location"] { font-weight: 600; color: var(--brand); }
 .ot-scope .ot-menu-link--strong { font-weight: 700; color: var(--ink); }
 .ot-menu-only { display: none; }
 
@@ -303,3 +305,8 @@
 .ot-tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--ink); font-size: 11px; line-height: 18px; text-align: center; }
 .ui-dialog--lg { max-width: 880px; }
 .ot-check-row { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-dense); cursor: pointer; }
+
+/* One-page home: smooth scrolling, and anchors land below the sticky header */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.ot-site [id] { scroll-margin-top: calc(var(--header-h) + var(--space-4)); }
