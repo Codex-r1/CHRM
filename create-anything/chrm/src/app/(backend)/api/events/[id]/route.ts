@@ -34,7 +34,6 @@ export async function GET(
       );
     }
 
-    console.log('Event found:', event.name, 'Price:', event.price);
     
     return NextResponse.json(event, {
       headers: {

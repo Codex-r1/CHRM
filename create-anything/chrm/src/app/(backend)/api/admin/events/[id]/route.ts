@@ -1,5 +1,6 @@
 // app/api/admin/events/[id]/route.ts
 import { NextRequest, NextResponse } from 'next/server';
+export const dynamic = 'force-dynamic';
 import { createClient } from '@supabase/supabase-js';
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -135,12 +136,10 @@ export async function PATCH(
       updated_at: new Date().toISOString()
     };
 
-   
+    if (body.name !== undefined) updateData.name = String(body.name).trim();
     if (body.description !== undefined) updateData.description = body.description;
     if (body.event_date !== undefined) updateData.event_date = body.event_date;
     if (body.location !== undefined) updateData.location = body.location;
-    if (body.price !== undefined) updateData.price = parseFloat(body.price);
-    if (body.member_discount !== undefined) updateData.member_discount = parseInt(body.member_discount);
     if (body.max_attendees !== undefined) updateData.max_attendees = body.max_attendees ? parseInt(body.max_attendees) : null;
     if (body.image_url !== undefined) updateData.image_url = body.image_url;
     if (body.is_active !== undefined) updateData.is_active = body.is_active;
